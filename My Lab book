@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab Bestie</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* =========================================================================
+           Note to self (because I always seem to forget) THEME VARIABLES — These are the only colour
+           values used anywhere below, so if you ever want to retheme, this is
+           the only block you need to touch (like changing a ggplot theme() call
+           once instead of hunting through every geom_*).
+           ========================================================================= */
+        :root {
+            --bg-main: #0a0f1d;
+            --card-bg: #131b2e;
+            --input-bg: #1e293b;
+            --primary-accent: #ffb3c6;
+            --primary-accent-dark: #f472b6;
+            --primary-accent-light: rgba(255, 179, 198, 0.12);
+            --border-color: #1e294b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --module-bg-unselected: #1c2438;
+            --module-border-unselected: #334155;
+            --module-text-unselected: #cbd5e1;
+            --status-success-bg: #042f2e; --status-success-text: #5eead4; --status-success-border: #115e59;
+            --status-fail-bg: #2c0b14; --status-fail-text: #fda4af; --status-fail-border: #7f1d2e;
+            --status-warn-bg: #2e2007; --status-warn-text: #fcd34d; --status-warn-border: #78350f;
+        }
+
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg-main); color: var(--text-main); }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        .editorial-card { background-color: var(--card-bg); border: 1px solid var(--border-color); transition: all 0.2s ease; }
+        .editorial-card:hover { border-color: var(--primary-accent); box-shadow: 0 0 16px rgba(255, 179, 198, 0.10); }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--primary-accent); }
+
+        input, select, textarea { background-color: var(--input-bg) !important; color: var(--text-main) !important; border: 1px solid var(--border-color) !important; border-radius: 0.6rem; }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary-accent) !important; outline: none; box-shadow: 0 0 0 3px var(--primary-accent-light); }
+        input::placeholder, textarea::placeholder { color: var(--text-muted) !important; opacity: 0.6; }
+
+        /* A little chip/tag style reused for techniques, tracks and tweaks —
+           defined once here instead of repeating the same six style lines
+           on every element (the HTML/JS equivalent of writing a helper
+           function instead of copy-pasting). */
+        .chip {
+            border: 1px solid var(--border-color);
+            background-color: var(--input-bg);
+            color: var(--text-muted);
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+        .chip.active {
+            border-color: var(--primary-accent);
+            background-color: var(--primary-accent-light);
+            color: var(--primary-accent);
+        }
+
+        /* Collapsible sections: CSS handles the show/hide entirely off a
+           checkbox's checked state — no JS needed for this part. Similar
+           spirit to how a Shiny conditionalPanel reacts to an input value. */
+        .accordion-toggle { display: none; }
+        .accordion-body { max-height: 0; overflow: hidden; transition: max-height 0.25s ease; }
+        .accordion-toggle:checked ~ .accordion-body { max-height: 900px; }
+        .accordion-chevron { transition: transform 0.2s ease; }
+        .accordion-toggle:checked ~ label .accordion-chevron,
+        .accordion-toggle:checked + label .accordion-chevron { transform: rotate(180deg); }
+    </style>
+</head>
+<body class="min-h-screen antialiased">
+
+    <!-- ============================================================
+         HEADER
+         ============================================================ -->
+    <header class="border-b py-4 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3" style="background-color: var(--card-bg); border-color: var(--border-color);">
+        <div class="flex items-center gap-3.5">
+            <div class="p-2.5 rounded-xl border" style="background-color: var(--primary-accent-light); border-color: var(--primary-accent);">
+                <i class="fa-solid fa-leaf text-lg" style="color: var(--primary-accent);"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold tracking-tight">Lab Bestie</h1>
+                <p class="text-[11px]" style="color: var(--text-muted);">My placement notebook &bull; Jones Lab, Sainsbury Laboratory</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="text-right">
+                <p class="text-[9px] uppercase font-bold tracking-wider" style="color: var(--text-muted);">Week</p>
+                <input type="number" id="currentWeek" value="2" min="1" max="6" class="w-14 text-center text-sm font-bold py-1 px-0">
+            </div>
+            <div class="h-9 w-9 rounded-full flex items-center justify-center font-bold border text-sm" style="background-color: var(--input-bg); border-color: var(--border-color);">NM</div>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- ============================================================
+             LEFT COLUMN — the entry form
+             ============================================================ -->
+        <div class="flex flex-col gap-5">
+
+            <!-- Construct map: which sensor, which module is today's focus -->
+            <div class="editorial-card rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-xs uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-dna" style="color: var(--primary-accent);"></i> Construct Map
+                    </h2>
+                    <select id="sensorSelect" class="text-xs font-semibold py-1.5 px-2.5 w-auto">
+                        <option value="cytokinin">Cytokinin sensor (5 modules)</option>
+                        <option value="iaago">IAAGO auxin sensor (4 modules)</option>
+                    </select>
+                </div>
+                <div id="constructRibbon" class="flex items-stretch gap-0.5"></div>
+                <p class="text-[11px] mt-2.5" style="color: var(--text-muted);">
+                    Today's focus: <span id="targetModuleDisplay" class="font-bold mono" style="color: var(--primary-accent);"></span>
+                </p>
+            </div>
+
+            <!-- The actual log entry form -->
+            <form id="workflowForm" class="editorial-card rounded-2xl p-5 flex flex-col gap-4">
+                <h2 class="font-bold text-xs uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-square-plus" style="color: var(--primary-accent);"></i> New log entry
+                </h2>
+
+                <!-- Date / status / track — the three things every entry needs -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">Date</label>
+                        <input type="date" id="logDate" required class="w-full text-xs font-medium p-2">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">Status</label>
+                        <select id="logStatus" class="w-full text-xs font-semibold p-2">
+                            <option value="Success">Success</option>
+                            <option value="In progress">In progress</option>
+                            <option value="Troubleshooting">Troubleshooting</option>
+                            <option value="Failed">Failed</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">Track</label>
+                        <select id="logTrack" class="w-full text-xs font-semibold p-2">
+                            <option value="Cloning">Cloning</option>
+                            <option value="Plants">Plants</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Multi-select techniques. This is the "stacking" part: check
+                     as many boxes as apply to today, and a parameter block for
+                     EACH one gets added below — because in real lab weeks,
+                     several of these genuinely happen on the same day. -->
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider mb-2" style="color: var(--text-muted);">
+                        What did today involve? <span class="normal-case font-normal">(tick everything that applies)</span>
+                    </label>
+                    <div class="grid grid-cols-5 gap-1.5" id="techniqueChecks">
+                        <!-- filled in by JS from the TECHNIQUES list below, so there's
+                             only one place (the TECHNIQUES array) to edit if you ever
+                             want to add a 6th technique -->
+                    </div>
+                </div>
+
+                <!-- Stacked parameter blocks appear here, one per ticked technique -->
+                <div id="dynamicFormFields" class="flex flex-col gap-3">
+                    <p class="text-[11px] italic" style="color: var(--text-muted);">Tick a technique above to add its parameters here.</p>
+                </div>
+
+                <!-- Tweaks / adjustments -->
+                <div class="border-t pt-3.5" style="border-color: var(--border-color);">
+                    <label class="block text-[10px] uppercase font-bold tracking-wider mb-2" style="color: var(--text-muted);">Tweaks from the standard protocol</label>
+                    <div class="flex flex-wrap gap-1.5" id="tweaksContainer">
+                        <span class="chip tweak-tag text-[11px] font-medium px-3 py-1 rounded-full">Altered annealing temp</span>
+                        <span class="chip tweak-tag text-[11px] font-medium px-3 py-1 rounded-full">Optimised IPTG conc.</span>
+                        <span class="chip tweak-tag text-[11px] font-medium px-3 py-1 rounded-full">Extended recovery shaking</span>
+                        <span class="chip tweak-tag text-[11px] font-medium px-3 py-1 rounded-full">Modified primer overlaps</span>
+                        <span id="addTweakBtn" class="text-[11px] font-bold px-3 py-1 rounded-full cursor-pointer border" style="background-color: var(--primary-accent-light); border-color: var(--primary-accent); color: var(--primary-accent);">
+                            <i class="fa-solid fa-plus"></i> Custom
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Collapsible write-up, off by default so it doesn't crowd the form -->
+                <div class="border-t pt-3.5" style="border-color: var(--border-color);">
+                    <input type="checkbox" id="writeupToggle" class="accordion-toggle">
+                    <label for="writeupToggle" class="w-full flex justify-between items-center text-[10px] uppercase font-bold tracking-wider cursor-pointer" style="color: var(--text-muted);">
+                        <span><i class="fa-solid fa-book-open mr-1.5" style="color: var(--primary-accent);"></i> Add a written summary (optional)</span>
+                        <i class="fa-solid fa-chevron-down text-[10px] accordion-chevron"></i>
+                    </label>
+                    <div class="accordion-body">
+                        <div class="flex flex-col gap-2.5 pt-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-muted);">Goal today</label>
+                                <textarea id="writeupObjective" placeholder="What were we actually trying to do?" rows="2" class="w-full text-xs p-2.5"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-muted);">What happened</label>
+                                <textarea id="writeupResults" placeholder="Band sizes, colony counts, anything notable..." rows="2" class="w-full text-xs p-2.5"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-muted);">Next steps</label>
+                                <textarea id="writeupFuture" placeholder="What happens next / what to ask Paola..." rows="2" class="w-full text-xs p-2.5"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full font-bold text-xs uppercase tracking-wider py-3 rounded-xl transition-all" style="background-color: var(--primary-accent-dark); color: #1a0a10;">
+                    <i class="fa-solid fa-clipboard-list mr-1.5"></i> Add to timeline
+                </button>
+            </form>
+        </div>
+
+        <!-- ============================================================
+             RIGHT COLUMN — helper box + the saved timeline
+             ============================================================ -->
+        <div class="flex flex-col gap-5">
+
+            <!-- Troubleshooting helper. Honest label: this calls Claude directly,
+                 it's not a canned script, but it's also not magic — just a
+                 normal API request, same as any other web app would make. -->
+            <div class="editorial-card rounded-2xl p-5 flex flex-col gap-2.5">
+                <h3 class="font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-comment-dots" style="color: var(--primary-accent);"></i> Quick troubleshooting chat
+                </h3>
+                <p class="text-[11px] leading-relaxed" style="color: var(--text-muted);">
+                    Describe what went wrong (e.g. "PCR lane came out blank") and get a quick, plain-language read on likely causes. Not a substitute for asking Paola — just a first pass while you wait for a gel.
+                </p>
+                <div id="aiResponseContainer" class="hidden border rounded-xl p-3.5 text-xs leading-relaxed max-h-[220px] overflow-y-auto custom-scrollbar" style="background-color: var(--input-bg); border-color: var(--border-color);"></div>
+                <div class="flex gap-2 mt-1">
+                    <input type="text" id="aiInputPrompt" placeholder="e.g. backbone PCR lane looks blank" class="flex-1 text-xs px-3 py-2.5">
+                    <button type="button" id="aiSubmitBtn" class="font-bold text-xs uppercase tracking-wider px-4 rounded-xl border" style="background-color: var(--input-bg); border-color: var(--primary-accent); color: var(--primary-accent);">
+                        Ask
+                    </button>
+                </div>
+            </div>
+
+            <!-- The saved timeline -->
+            <div class="editorial-card rounded-2xl p-5 flex-1 flex flex-col gap-3.5">
+                <div class="flex justify-between items-center">
+                    <h2 class="font-bold text-xs uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group" style="color: var(--primary-accent);"></i> Timeline
+                    </h2>
+                    <div class="flex gap-3 text-[11px] font-semibold" style="color: var(--text-muted);">
+                        <button type="button" id="clearLogsBtn" class="hover:text-red-400 transition-colors"><i class="fa-solid fa-trash-can mr-1"></i>Clear</button>
+                        <button type="button" id="exportBtn" class="font-bold transition-colors" style="color: var(--primary-accent);"><i class="fa-solid fa-file-export mr-1"></i>Export .md</button>
+                    </div>
+                </div>
+                <div id="timelineContainer" class="flex flex-col gap-3 overflow-y-auto custom-scrollbar" style="max-height: 640px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 text-xs font-semibold px-4 py-3 rounded-xl shadow-xl transition-all duration-300 opacity-0 translate-y-2 pointer-events-none z-50 flex items-center gap-2 border" style="background-color: var(--card-bg); border-color: var(--border-color);">
+        <i class="fa-solid fa-circle-check" style="color: var(--primary-accent);"></i> <span id="toastMsg"></span>
+    </div>
+
+<script>
+/* =====================================================================
+   HOW THIS FILE IS ORGANISED (read this before the code, not the code
+   before this):
+
+   1. CONFIG — plain data: the list of techniques and what fields each
+      one needs, and the module maps for each sensor. Almost everything
+      you'd want to add or edit later lives here, so you shouldn't need
+      to touch the functions below it for small changes.
+   2. STATE — a handful of plain JS variables holding "what's true right
+      now" (which techniques are ticked, which tweaks are active, the
+      list of saved logs). Think of these like reactiveVal()s in Shiny —
+      nothing redraws itself automatically when they change, so every
+      function that changes one also calls a "render" function to
+      redraw the relevant bit of the page.
+   3. RENDER FUNCTIONS — read from STATE and rewrite a chunk of HTML.
+   4. EVENT HANDLERS — respond to clicks/typing, update STATE, then call
+      the right render function.
+   5. INIT — runs once when the page loads.
+   ===================================================================== */
+
+// ---------------------------------------------------------------------
+// 1. CONFIG
+// ---------------------------------------------------------------------
+
+// Each technique: an id, a label, an icon, and the list of fields its
+// parameter block should show. "fields" is just an array you loop over
+// to build inputs — similar to how you might loop over column names in
+// R to build several similar ggplot panels with lapply().
+const TECHNIQUES = {
+  pcr: {
+    label: "PCR", icon: "fa-temperature-arrow-up",
+    fields: [
+      { id: "pcrAnneal", label: "Annealing temp (\u00b0C)", type: "number", placeholder: "e.g. 61.5" },
+      { id: "pcrElong", label: "Elongation time (s)", type: "number", placeholder: "e.g. 45" },
+      { id: "pcrPolymerase", label: "Polymerase", type: "select", options: ["Q5 High-Fidelity", "Phusion", "Taq"] },
+    ],
+  },
+  gibson: {
+    label: "Gibson", icon: "fa-puzzle-piece",
+    fields: [
+      { id: "gibsonBackbone", label: "Backbone conc. (ng/\u00b5L)", type: "number", placeholder: "e.g. 50" },
+      { id: "gibsonInsert", label: "Insert conc. (ng/\u00b5L)", type: "number", placeholder: "e.g. 150" },
+      { id: "gibsonIncubation", label: "Incubation", type: "select", options: ["50\u00b0C, 15 min", "50\u00b0C, 60 min"] },
+    ],
+  },
+  golden: {
+    label: "Golden Gate", icon: "fa-scissors",
+    fields: [
+      { id: "goldenEnzyme", label: "Enzyme", type: "select", options: ["BsaI (Level 0\u21921)", "BpiI (Level -1\u21920, or 1\u21922)"] },
+      { id: "goldenCycles", label: "Cycle programme", type: "text", placeholder: "e.g. 30x 37\u00b0C/16\u00b0C" },
+    ],
+  },
+  plating: {
+    label: "Plating", icon: "fa-circle-dot",
+    fields: [
+      { id: "platingAntibiotic", label: "Antibiotic", type: "select", options: ["Ampicillin", "Kanamycin", "Spectinomycin"] },
+      { id: "platingScreen", label: "Screening", type: "select", options: ["IPTG + X-gal (blue/white)", "Selection only"] },
+    ],
+  },
+  extraction: {
+    label: "Gel extract", icon: "fa-wand-magic-sparkles",
+    fields: [
+      { id: "gelPercent", label: "Agarose (%)", type: "number", placeholder: "e.g. 1.0" },
+      { id: "elutionConc", label: "Elution conc.", type: "text", placeholder: "e.g. 24.5 ng/\u00b5L" },
+    ],
+  },
+};
+
+// Which modules make up each sensor, and which module is "today's focus"
+// by default. Swap this for whatever the real target is on a given week.
+const SENSOR_MAPS = {
+  cytokinin: { target: "M5", modules: [
+    { id: "M1", name: "Aphrodite FP" }, { id: "M2", name: "Binding domain 1" },
+    { id: "M3", name: "Flexible linker" }, { id: "M4", name: "Binding domain 2" },
+    { id: "M5", name: "Cerulean-HDEL" },
+  ]},
+  iaago: { target: "M4", modules: [
+    { id: "M1", name: "Aphrodite FP" }, { id: "M2", name: "Binding domain" },
+    { id: "M3", name: "Flexible linker" }, { id: "M4", name: "Cerulean-HDEL" },
+  ]},
+};
+
+const STORAGE_KEY = "labBestieLogs";
+
+// ---------------------------------------------------------------------
+// 2. STATE
+// ---------------------------------------------------------------------
+let checkedTechniques = [];   // e.g. ["pcr", "gibson"]
+let activeTweaks = [];        // e.g. ["Altered annealing temp"]
+let selectedModule = null;    // e.g. "M5"
+let labLogs = [];             // loaded from localStorage in init()
+
+// ---------------------------------------------------------------------
+// 3. RENDER FUNCTIONS
+// ---------------------------------------------------------------------
+
+// Builds the row of technique checkboxes from TECHNIQUES once, on load.
+function renderTechniqueChecks() {
+  const container = document.getElementById("techniqueChecks");
+  container.innerHTML = Object.entries(TECHNIQUES).map(([id, t]) => `
+    <label class="chip text-[10px] font-semibold py-2.5 rounded-xl flex flex-col items-center gap-1.5" data-tech="${id}">
+      <input type="checkbox" value="${id}" class="hidden technique-input">
+      <i class="fa-solid ${t.icon} text-sm"></i>
+      <span>${t.label}</span>
+    </label>
+  `).join("");
+}
+
+// Redraws the stacked parameter blocks based on checkedTechniques.
+// This is the function that makes "tick 3 boxes, get 3 blocks" work.
+function renderDynamicFields() {
+  const container = document.getElementById("dynamicFormFields");
+  if (checkedTechniques.length === 0) {
+    container.innerHTML = `<p class="text-[11px] italic" style="color: var(--text-muted);">Tick a technique above to add its parameters here.</p>`;
+    return;
+  }
+  container.innerHTML = checkedTechniques.map(techId => {
+    const t = TECHNIQUES[techId];
+    const fieldsHtml = t.fields.map(f => {
+      if (f.type === "select") {
+        return `
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">${f.label}</label>
+            <select id="${f.id}" class="w-full text-xs p-2">
+              ${f.options.map(o => `<option value="${o}">${o}</option>`).join("")}
+            </select>
+          </div>`;
+      }
+      return `
+        <div>
+          <label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">${f.label}</label>
+          <input type="${f.type}" id="${f.id}" placeholder="${f.placeholder || ''}" class="w-full text-xs p-2">
+        </div>`;
+    }).join("");
+    return `
+      <div class="rounded-xl border p-3" style="border-color: var(--border-color); background-color: var(--input-bg);">
+        <h4 class="text-[10px] font-bold uppercase tracking-wider mb-2" style="color: var(--primary-accent);">
+          <i class="fa-solid ${t.icon} mr-1"></i>${t.label}
+        </h4>
+        <div class="grid grid-cols-2 gap-2.5">${fieldsHtml}</div>
+      </div>`;
+  }).join("");
+}
+
+// Draws the module ribbon for whichever sensor is picked in the dropdown.
+function renderRibbon() {
+  const sensorId = document.getElementById("sensorSelect").value;
+  const map = SENSOR_MAPS[sensorId];
+  selectedModule = map.target;
+  document.getElementById("targetModuleDisplay").innerText = `${map.target} (${map.modules.find(m => m.id === map.target).name})`;
+
+  const container = document.getElementById("constructRibbon");
+  container.innerHTML = "";
+  map.modules.forEach((mod, i) => {
+    const isTarget = mod.id === selectedModule;
+    const block = document.createElement("div");
+    block.className = "chip flex-1 rounded-lg p-2 text-center cursor-pointer" + (isTarget ? " active" : "");
+    block.innerHTML = `<span class="block text-[9px] font-bold mono">${mod.id}</span><span class="block text-[10px] truncate mt-0.5">${mod.name}</span>`;
+    block.onclick = () => { selectedModule = mod.id; renderRibbon(); };
+    container.appendChild(block);
+    if (i < map.modules.length - 1) {
+      const arrow = document.createElement("div");
+      arrow.className = "flex items-center px-0.5 text-[10px]";
+      arrow.style.color = "var(--border-color)";
+      arrow.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
+      container.appendChild(arrow);
+    }
+    if (isTarget) {
+      // keep the display label in sync if the user clicked a different module
+      document.getElementById("targetModuleDisplay").innerText = `${mod.id} (${mod.name})`;
+    }
+  });
+}
+
+// Redraws the whole saved timeline from labLogs.
+function renderTimeline() {
+  const container = document.getElementById("timelineContainer");
+  if (labLogs.length === 0) {
+    container.innerHTML = `<p class="text-xs italic text-center py-8" style="color: var(--text-muted);">Nothing logged yet — fill in the form to start your timeline.</p>`;
+    return;
+  }
+  const statusStyle = {
+    "Success": "background-color: var(--status-success-bg); color: var(--status-success-text); border-color: var(--status-success-border);",
+    "Failed": "background-color: var(--status-fail-bg); color: var(--status-fail-text); border-color: var(--status-fail-border);",
+    "Troubleshooting": "background-color: var(--status-warn-bg); color: var(--status-warn-text); border-color: var(--status-warn-border);",
+    "In progress": "background-color: var(--input-bg); color: var(--text-muted); border-color: var(--border-color);",
+  };
+
+  container.innerHTML = labLogs.map(log => `
+    <div class="rounded-xl border p-4 flex flex-col gap-2.5" style="background-color: var(--bg-main); border-color: var(--border-color);">
+      <div class="flex justify-between items-start border-b pb-2" style="border-color: var(--border-color);">
+        <div>
+          <div class="flex gap-1.5 flex-wrap mb-1">
+            ${log.techniques.map(id => `<span class="text-[9px] font-bold px-2 py-0.5 rounded-md uppercase" style="background-color: var(--primary-accent-light); color: var(--primary-accent);">${TECHNIQUES[id]?.label || id}</span>`).join("")}
+          </div>
+          <h4 class="text-xs font-bold mono">Week ${log.week} &bull; ${log.track} &bull; ${log.sensor} (${log.module})</h4>
+        </div>
+        <div class="text-right shrink-0 ml-2">
+          <span class="inline-block text-[10px] font-bold border rounded-md px-2 py-0.5" style="${statusStyle[log.status] || ''}">${log.status}</span>
+          <p class="text-[9px] mono mt-1" style="color: var(--text-muted);">${log.date}</p>
+        </div>
+      </div>
+      ${log.objective || log.results || log.future ? `
+        <div class="text-xs leading-relaxed grid gap-1.5" style="color: var(--text-muted);">
+          ${log.objective ? `<p><span class="font-bold" style="color: var(--text-main);">Goal:</span> ${log.objective}</p>` : ""}
+          ${log.results ? `<p><span class="font-bold" style="color: var(--text-main);">Result:</span> ${log.results}</p>` : ""}
+          ${log.future ? `<p><span class="font-bold" style="color: var(--text-main);">Next:</span> ${log.future}</p>` : ""}
+        </div>` : ""}
+      ${log.tweaks.length > 0 ? `
+        <div class="flex flex-wrap gap-1.5 pt-2 border-t" style="border-color: var(--border-color);">
+          ${log.tweaks.map(t => `<span class="text-[10px] px-2 py-0.5 rounded-full border" style="background-color: var(--input-bg); border-color: var(--border-color); color: var(--text-muted);">${t}</span>`).join("")}
+        </div>` : ""}
+    </div>
+  `).join("");
+}
+
+// ---------------------------------------------------------------------
+// 4. EVENT HANDLERS
+// ---------------------------------------------------------------------
+
+function toggleTechnique(techId, chipEl) {
+  if (checkedTechniques.includes(techId)) {
+    checkedTechniques = checkedTechniques.filter(t => t !== techId);
+    chipEl.classList.remove("active");
+  } else {
+    checkedTechniques.push(techId);
+    chipEl.classList.add("active");
+  }
+  renderDynamicFields();
+}
+
+function toggleTweak(chipEl) {
+  const text = chipEl.innerText.trim();
+  if (activeTweaks.includes(text)) {
+    activeTweaks = activeTweaks.filter(t => t !== text);
+    chipEl.classList.remove("active");
+  } else {
+    activeTweaks.push(text);
+    chipEl.classList.add("active");
+  }
+}
+
+function addCustomTweak() {
+  const val = prompt("Describe the tweak:");
+  if (!val || !val.trim()) return;
+  const span = document.createElement("span");
+  span.className = "chip tweak-tag text-[11px] font-medium px-3 py-1 rounded-full active";
+  span.innerText = val.trim();
+  span.onclick = () => toggleTweak(span);
+  document.getElementById("tweaksContainer").insertBefore(span, document.getElementById("addTweakBtn"));
+  activeTweaks.push(val.trim());
+}
+
+function showToast(msg) {
+  const toast = document.getElementById("toast");
+  document.getElementById("toastMsg").innerText = msg;
+  toast.style.opacity = "1";
+  toast.style.transform = "translateY(0)";
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(0.5rem)";
+  }, 2400);
+}
+
+function handleSubmit(e) {
+  e.preventDefault();
+  if (checkedTechniques.length === 0) { showToast("Tick at least one technique first"); return; }
+
+  // gather every input that the dynamic blocks created, keyed by its id
+  const dynamicValues = {};
+  checkedTechniques.forEach(techId => {
+    TECHNIQUES[techId].fields.forEach(f => {
+      const el = document.getElementById(f.id);
+      if (el) dynamicValues[f.id] = el.value;
+    });
+  });
+
+  const sensorId = document.getElementById("sensorSelect").value;
+  const newLog = {
+    id: Date.now(),
+    date: document.getElementById("logDate").value,
+    week: document.getElementById("currentWeek").value,
+    status: document.getElementById("logStatus").value,
+    track: document.getElementById("logTrack").value,
+    sensor: sensorId === "cytokinin" ? "Cytokinin" : "IAAGO",
+    module: selectedModule,
+    techniques: [...checkedTechniques],
+    tweaks: [...activeTweaks],
+    objective: document.getElementById("writeupObjective").value,
+    results: document.getElementById("writeupResults").value,
+    future: document.getElementById("writeupFuture").value,
+    params: dynamicValues,
+  };
+
+  labLogs.unshift(newLog);
+  saveLogs();
+  renderTimeline();
+  showToast("Added to timeline");
+
+  // reset the form back to a clean state for tomorrow's entry
+  document.getElementById("workflowForm").reset();
+  document.getElementById("logDate").value = new Date().toISOString().split("T")[0];
+  checkedTechniques = [];
+  activeTweaks = [];
+  document.querySelectorAll("#techniqueChecks .chip").forEach(c => c.classList.remove("active"));
+  document.querySelectorAll(".tweak-tag").forEach(c => c.classList.remove("active"));
+  renderDynamicFields();
+}
+
+function saveLogs() {
+  // Heads up: localStorage only persists if this file is opened directly
+  // in a normal browser tab (double-click the downloaded file). If you're
+  // just previewing it inside Claude's chat window, saved entries won't
+  // stick around between visits — that sandboxed preview blocks this API.
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(labLogs)); }
+  catch (err) { console.warn("Could not save — likely running in a sandboxed preview.", err); }
+}
+
+function loadLogs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    labLogs = raw ? JSON.parse(raw) : [];
+  } catch (err) { labLogs = []; }
+}
+
+function clearLogs() {
+  if (!confirm("Clear your whole timeline? This can't be undone.")) return;
+  labLogs = [];
+  saveLogs();
+  renderTimeline();
+  showToast("Timeline cleared");
+}
+
+function exportMarkdown() {
+  if (labLogs.length === 0) { showToast("Nothing to export yet"); return; }
+  let md = `# Lab Bestie — export\n\nGenerated ${new Date().toLocaleDateString()}\n\n`;
+  labLogs.forEach(log => {
+    md += `## Week ${log.week} \u2014 ${log.date} \u2014 ${log.techniques.map(t => TECHNIQUES[t]?.label).join(" + ")}\n`;
+    md += `- **Track:** ${log.track}\n- **Sensor / module:** ${log.sensor} (${log.module})\n- **Status:** ${log.status}\n`;
+    if (log.tweaks.length) md += `- **Tweaks:** ${log.tweaks.join(", ")}\n`;
+    if (log.objective) md += `\n**Goal:** ${log.objective}\n`;
+    if (log.results) md += `\n**Result:** ${log.results}\n`;
+    if (log.future) md += `\n**Next:** ${log.future}\n`;
+    md += `\n---\n\n`;
+  });
+  const a = document.createElement("a");
+  a.href = "data:text/markdown;charset=utf-8," + encodeURIComponent(md);
+  a.download = "lab_bestie_export.md";
+  a.click();
+  showToast("Exported");
+}
+
+// Real API call to Claude for the troubleshooting box (not a canned script).
+async function askTroubleshooting() {
+  const input = document.getElementById("aiInputPrompt");
+  const query = input.value.trim();
+  if (!query) return;
+
+  const box = document.getElementById("aiResponseContainer");
+  box.classList.remove("hidden");
+  box.innerText = "Thinking...";
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{
+          role: "user",
+          content: `A student in a plant molecular biology lab (Golden Gate / Gibson cloning, blue-white screening) says: "${query}". Give a short, plain-language list of the 2-4 most likely causes and what to check, in under 120 words. No preamble.`,
+        }],
+      }),
+    });
+    const data = await response.json();
+    const text = (data.content || []).map(b => b.text || "").join("\n").trim();
+    box.innerText = text || "No response came back — try rephrasing.";
+  } catch (err) {
+    box.innerText = "Couldn't reach the assistant right now. Try again in a moment.";
+  }
+}
+
+// ---------------------------------------------------------------------
+// 5. INIT — runs once the page has loaded
+// ---------------------------------------------------------------------
+window.addEventListener("DOMContentLoaded", () => {
+  loadLogs();
+  renderTechniqueChecks();
+  renderDynamicFields();
+  renderRibbon();
+  renderTimeline();
+
+  document.getElementById("logDate").value = new Date().toISOString().split("T")[0];
+
+  document.getElementById("sensorSelect").addEventListener("change", renderRibbon);
+  document.getElementById("workflowForm").addEventListener("submit", handleSubmit);
+  document.getElementById("clearLogsBtn").addEventListener("click", clearLogs);
+  document.getElementById("exportBtn").addEventListener("click", exportMarkdown);
+  document.getElementById("addTweakBtn").addEventListener("click", addCustomTweak);
+  document.getElementById("aiSubmitBtn").addEventListener("click", askTroubleshooting);
+  document.getElementById("aiInputPrompt").addEventListener("keydown", (e) => { if (e.key === "Enter") askTroubleshooting(); });
+
+  // wire up technique checkboxes (event delegation: one listener on the
+  // parent instead of one per chip — same idea as attaching one observer
+  // instead of five in an R6 class)
+  document.getElementById("techniqueChecks").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    toggleTechnique(chip.dataset.tech, chip);
+  });
+  document.getElementById("tweaksContainer").addEventListener("click", (e) => {
+    const chip = e.target.closest(".tweak-tag");
+    if (chip && chip.id !== "addTweakBtn") toggleTweak(chip);
+  });
+});
+</script>
+</body>
+</html>
